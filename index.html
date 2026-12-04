@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Site Measure</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f3f4f1;color:#1c1f1a}
+#app{max-width:720px;margin:0 auto;padding:12px 12px 60px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+h1{font-size:20px;margin:0}h2{font-size:17px;margin:0}h3{font-size:14px;margin:14px 0 4px;color:#4b5246}
+section,details.box{background:#fff;border-radius:14px;padding:12px;margin:10px 0;box-shadow:0 1px 3px #0001}
+.row{display:flex;gap:8px;align-items:center;margin:8px 0}.row>input{flex:1;min-width:0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.grid label{display:flex;flex-direction:column;font-size:12px;color:#4b5246;gap:3px}
+.checks{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0;font-size:14px}
+input,select{font:inherit;font-size:16px;padding:8px;border:1px solid #c9cdc4;border-radius:8px;background:#fff;width:100%;min-width:0}
+input[type=checkbox]{width:auto}
+button{font:inherit;padding:9px 12px;border-radius:9px;border:1px solid #c9cdc4;background:#fff;cursor:pointer;white-space:nowrap}
+button.pri{background:#2f6b2f;color:#fff;border-color:#2f6b2f;font-weight:600}
+button:disabled{opacity:.45}
+button.danger{color:#b42318;border-color:#f0b4ae}
+button.x{padding:4px 8px;border:0;color:#999}
+.seg{display:flex;border:1px solid #c9cdc4;border-radius:9px;overflow:hidden}
+.seg button{border:0;border-radius:0;padding:7px 10px}.seg button.on{background:#1c1f1a;color:#fff}
+.card{border:1px solid #e1e4dc;border-radius:12px;padding:10px;margin:10px 0}
+.card input.name{font-weight:600}
+.sum{font-size:13px;color:#4b5246;background:#f6f7f3;border-radius:8px;padding:6px 8px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:11px;color:#6b7266;font-weight:600;padding:4px}
+td{padding:4px;border-top:1px solid #eef0ea;vertical-align:middle}
+td.num,th.num{text-align:right;white-space:nowrap}
+.walls input{padding:5px;font-size:15px}
+.est input.act{width:90px;padding:5px;text-align:right}
+.tot td{border:0;padding:2px 4px}.tot tr.big td{font-weight:700;font-size:17px;border-top:2px solid #1c1f1a;padding-top:6px}
+.small{font-size:12px;color:#6b7266}
+.note{font-size:13px;padding:8px 10px;border-radius:10px;background:#fff7e0;border:1px solid #f1dc9c}
+.note.ok{background:#e9f6e9;border-color:#b5dbb5}
+.cmp{margin-top:8px;font-size:14px;font-weight:600}
+.rates td input{padding:5px;font-size:14px;width:72px}
+#out{width:100%;height:160px;font:12px monospace;margin-top:8px}
+
+#overlay{position:fixed;inset:0;z-index:10;pointer-events:none;color:#fff;font:16px system-ui,sans-serif}
+#top{position:absolute;top:0;left:0;right:0;padding:14px 14px 30px;background:linear-gradient(#000b,#0000);text-shadow:0 1px 3px #000;pointer-events:auto}
+#arTitle{font-size:13px;opacity:.9}#live{font-size:30px;font-weight:700;margin:2px 0}#hint{font-size:13px}
+#bar{position:absolute;bottom:0;left:0;right:0;display:flex;gap:6px;padding:30px 10px 18px;background:linear-gradient(#0000,#000b);pointer-events:auto}
+#bar button{flex:1;padding:15px 2px;border-radius:12px;border:0;background:#ffffffee;color:#111;font-weight:600;font-size:14px}
+#bar button.big{flex:1.5;background:#22a447;color:#fff;font-size:16px}
+#bar button.on{background:#ffd400}
+#labels{position:absolute;inset:0}
+.lbl{position:absolute;transform:translate(-50%,-50%);background:#000c;color:#fff;padding:2px 7px;border-radius:7px;font-size:13px;font-weight:600;white-space:nowrap}
+#toast{position:absolute;left:50%;bottom:110px;transform:translateX(-50%);background:#000d;padding:8px 14px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;text-align:center;max-width:90%}
+#toast.show{opacity:1}
+#xhair{position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border:2px solid #fff;border-radius:50%;opacity:.6}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>📐 Site Measure</h1>
+    <div class="seg" id="units"><button data-u="imperial">ft/in</button><button data-u="metric">m</button></div>
+  </header>
+  <div id="arInfo" class="note">Checking for AR support…</div>
+  <details class="box"><summary><b>How to measure</b></summary>
+    <ol class="small">
+      <li>Add a room and tap <b>Measure</b>. Point the camera at the floor and move the phone slowly side to side until the white ring appears.</li>
+      <li>Put the ring on the floor where it meets a corner and tap <b>+ Point</b> (or tap the screen). Go to the next corner and repeat. Each pair of points is a wall.</li>
+      <li>Tap <b>Close</b> (or put a point back on the first one) to finish the loop. That gives floor area.</li>
+      <li><b>Height</b>: tap the floor at the base of a wall, then the top of the wall.</li>
+      <li>Tap <b>Done</b>. Enter tape-measured lengths beside the walls to check accuracy.</li>
+    </ol>
+    <p class="small">Works best in good light and on textured surfaces. For long runs (over ~6 m / 20 ft), take a corner point partway along.</p>
+  </details>
+  <section>
+    <div class="row"><h2 style="flex:1">Rooms</h2><button class="pri" id="addRoom">+ Room</button></div>
+    <div id="rooms"></div>
+  </section>
+  <section>
+    <h2>Project extras</h2>
+    <div id="extras"></div>
+  </section>
+  <section>
+    <h2>Accuracy check</h2>
+    <div id="acc" class="small"></div>
+  </section>
+  <section>
+    <h2>Estimate</h2>
+    <label class="checks"><span><input type="checkbox" id="useTape"> Use tape lengths where entered</span></label>
+    <div id="est"></div>
+    <div class="row"><button id="copy">Copy summary</button><button id="csv">Download CSV</button></div>
+    <textarea id="out" hidden readonly></textarea>
+  </section>
+  <details class="box"><summary><b>Rates &amp; finishes</b> <span class="small">— placeholders, edit to your numbers</span></summary>
+    <div id="rates"></div>
+    <div class="row"><button id="resetRates">Reset rates to defaults</button></div>
+  </details>
+  <div class="row"><button class="danger" id="resetAll">Clear everything</button></div>
+</div>
+
+<div id="overlay" hidden>
+  <div id="labels"></div>
+  <div id="xhair"></div>
+  <div id="top"><div id="arTitle"></div><div id="live">Scanning…</div><div id="hint"></div></div>
+  <div id="toast"></div>
+  <div id="bar">
+    <button data-a="undo">Undo</button>
+    <button data-a="height">Height</button>
+    <button data-a="add" class="big">+ Point</button>
+    <button data-a="close">Close</button>
+    <button data-a="done">Done</button>
+  </div>
+</div>
+
+<script type="module">
+const $ = s => document.querySelector(s);
+const M2SF = 10.7639, M2FT = 3.28084;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const clone = o => JSON.parse(JSON.stringify(o));
+const uid = () => Math.random().toString(36).slice(2, 9);
+const money = v => '$' + Math.round(v).toLocaleString('en-CA');
+
+// Rates stored per sq ft / lin ft (CAD). Placeholders only.
+const DEF = {
+  paint2:     {cat:'wall', name:'Paint – walls, 2 coats', unit:'sf', mat:0.40, lab:1.40, waste:0},
+  primepaint: {cat:'wall', name:'Prime + 2 coats (new drywall)', unit:'sf', mat:0.60, lab:2.00, waste:0},
+  drywall:    {cat:'wall', name:'Drywall 1/2" – hang, tape, mud', unit:'sf', mat:0.85, lab:2.75, waste:12},
+  drywallMR:  {cat:'wall', name:'Moisture-resistant drywall', unit:'sf', mat:1.10, lab:2.90, waste:12},
+  walltile:   {cat:'wall', name:'Wall tile – ceramic/porcelain', unit:'sf', mat:6.00, lab:15.00, waste:12},
+  shiplap:    {cat:'wall', name:'Shiplap / T&G panelling', unit:'sf', mat:4.00, lab:5.50, waste:10},
+  lvp:        {cat:'floor', name:'LVP – click lock', unit:'sf', mat:3.50, lab:2.50, waste:8},
+  laminate:   {cat:'floor', name:'Laminate', unit:'sf', mat:2.50, lab:2.25, waste:8},
+  engineered: {cat:'floor', name:'Engineered hardwood', unit:'sf', mat:6.50, lab:4.50, waste:8},
+  hardwood:   {cat:'floor', name:'Solid hardwood – nail down', unit:'sf', mat:7.50, lab:5.50, waste:10},
+  floortile:  {cat:'floor', name:'Porcelain tile (up to 12x24)', unit:'sf', mat:4.50, lab:10.00, waste:12},
+  largetile:  {cat:'floor', name:'Large-format tile (24x48+)', unit:'sf', mat:7.00, lab:13.00, waste:15},
+  carpet:     {cat:'floor', name:'Carpet + underpad', unit:'sf', mat:3.25, lab:1.25, waste:10},
+  sheetvinyl: {cat:'floor', name:'Sheet vinyl', unit:'sf', mat:2.00, lab:2.00, waste:10},
+  paintceil:  {cat:'ceil', name:'Paint – ceiling, 2 coats', unit:'sf', mat:0.40, lab:1.75, waste:0},
+  drywallceil:{cat:'ceil', name:'Drywall ceiling – hang, tape, mud', unit:'sf', mat:0.85, lab:3.50, waste:12},
+  popcorn:    {cat:'ceil', name:'Popcorn removal + skim', unit:'sf', mat:0.30, lab:3.00, waste:0},
+  underlay:   {cat:'addon', name:'Underlayment', unit:'sf', mat:0.45, lab:0.20, waste:8},
+  level:      {cat:'addon', name:'Floor prep / self-leveller', unit:'sf', mat:1.00, lab:1.50, waste:5},
+  base:       {cat:'addon', name:'Baseboard – MDF, install + paint', unit:'lf', mat:1.75, lab:3.25, waste:10},
+  casing:     {cat:'addon', name:'Casing per opening (one side)', unit:'ea', mat:30, lab:55, waste:0},
+  demoSoft:   {cat:'demoF', name:'Demo – carpet/LVP/laminate', unit:'sf', mat:0, lab:1.00, waste:0},
+  demoTile:   {cat:'demoF', name:'Demo – tile floor', unit:'sf', mat:0, lab:3.00, waste:0},
+  demoWall:   {cat:'demo', name:'Demo – drywall/plaster walls', unit:'sf', mat:0, lab:1.25, waste:0},
+  demoCeil:   {cat:'demo', name:'Demo – ceiling', unit:'sf', mat:0, lab:1.50, waste:0},
+  bin:        {cat:'extra', name:'Disposal bin / haul-out load', unit:'ea', mat:550, lab:0, waste:0},
+  loadHr:     {cat:'extra', name:'Load-out / haul labour', unit:'hr', mat:0, lab:65, waste:0},
+  protect:    {cat:'extra', name:'Floor protection & dust control', unit:'flat', mat:120, lab:150, waste:0},
+  clean:      {cat:'extra', name:'Final clean', unit:'flat', mat:0, lab:200, waste:0},
+};
+const CATS = {wall:'Wall finishes', floor:'Floor finishes', ceil:'Ceilings', addon:'Add-ons', demoF:'Demo – floors', demo:'Demo – walls/ceiling', extra:'Project extras'};
+const PAINT_COATS = {paint2:2, primepaint:3, paintceil:2};
+
+const KEY = 'siteMeasure.v1';
+function load(){ try { return JSON.parse(localStorage.getItem(KEY)); } catch(e){ return null; } }
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+let S = load() || {};
+S.units ??= 'imperial'; S.useTape ??= false; S.rooms ??= []; S.actual ??= {};
+S.extras = Object.assign({bins:1, loadHrs:4, protect:true, clean:true, other:0, otherLabel:'Other', cont:10, markup:15, hst:true}, S.extras || {});
+S.rates = Object.assign(clone(DEF), S.rates || {});
+
+function newRoom(n){
+  return {id:uid(), name:'Room ' + n, walls:[], closed:false, floorAR:null, floorManual:null, heightM:2.4384,
+    doors:1, windows:1, doorW:0.8128, doorH:2.032, winW:0.9144, winH:1.2192,
+    wall:'none', floor:'none', ceil:'none', underlay:false, level:false, base:false, casing:false,
+    demoFloor:'none', demoWall:false, demoCeil:false};
+}
+const room = id => S.rooms.find(r => r.id === id);
+const metric = () => S.units === 'metric';
+
+// ---------- units ----------
+function fmtLen(m){
+  if (m == null || isNaN(m)) return '—';
+  if (metric()) return m.toFixed(2) + ' m';
+  let inch = Math.round(Math.abs(m) * 39.3701 * 4) / 4;
+  const ft = Math.floor(inch / 12); inch -= ft * 12;
+  const whole = Math.floor(inch), fr = inch - whole;
+  const f = fr === 0.25 ? ' 1/4' : fr === 0.5 ? ' 1/2' : fr === 0.75 ? ' 3/4' : '';
+  return (m < 0 ? '-' : '') + (ft ? ft + "' " : '') + whole + f + '"';
+}
+const fmtArea = m2 => m2 == null || isNaN(m2) ? '—' : metric() ? m2.toFixed(2) + ' m²' : (m2 * M2SF).toFixed(1) + ' sf';
+const areaVal = m2 => m2 == null ? '' : metric() ? m2.toFixed(2) : (m2 * M2SF).toFixed(1);
+function parseArea(s){ const n = parseFloat(s); return isNaN(n) ? null : metric() ? n : n / M2SF; }
+function parseLen(s){
+  s = String(s ?? '').trim().toLowerCase();
+  if (!s) return null;
+  if (metric()){
+    const n = parseFloat(s); if (isNaN(n)) return null;
+    return s.endsWith('mm') ? n / 1000 : s.endsWith('cm') ? n / 100 : n;
+  }
+  const num = t => { let v = 0; for (const p of t.trim().split(/\s+/)) { if (!p) continue; if (p.includes('/')) { const [a, b] = p.split('/'); v += (+a) / (+b); } else v += parseFloat(p); } return v; };
+  let ft = 0, inch = 0;
+  if (/['"]|ft|in/.test(s)){
+    const mf = s.match(/^\s*([\d.\s\/]+?)\s*(?:'|ft)/);
+    const rest = mf ? s.slice(mf[0].length) : s;
+    if (mf) ft = num(mf[1]);
+    const mi = rest.match(/([\d.\/][\d.\s\/]*)/);
+    if (mi) inch = num(mi[1]);
+  } else {
+    const p = s.split(/\s+/);
+    if (p.length >= 2 && !p[1].includes('/')) { ft = parseFloat(p[0]); inch = num(p.slice(1).join(' ')); }
+    else ft = num(s);
+  }
+  const v = (ft * 12 + inch) * 0.0254;
+  return isNaN(v) ? null : v;
+}
+const rateFactor = u => metric() ? (u === 'sf' ? M2SF : u === 'lf' ? M2FT : 1) : 1;
+const rateLabel = u => ({sf: metric() ? '/m²' : '/sf', lf: metric() ? '/m' : '/lf', ea:'/ea', hr:'/hr', flat:'flat'})[u];
+const diffStr = (len, tape) => { const d = len - tape; return (d >= 0 ? '+' : '') + fmtLen(d) + ' (' + (d / tape * 100).toFixed(1) + '%)'; };
+
+// ---------- quantities & estimate ----------
+function roomQ(r){
+  const L = w => (S.useTape && w.tape > 0) ? w.tape : w.len;
+  const per = r.walls.reduce((a, w) => a + L(w), 0);
+  const h = r.heightM || 0;
+  const open = r.doors * r.doorW * r.doorH + r.windows * r.winW * r.winH;
+  const wallGross = per * h;
+  return {per, h, wallGross, wallNet: Math.max(0, wallGross - open),
+    floor: r.floorManual != null ? r.floorManual : (r.floorAR || 0),
+    baseLen: Math.max(0, per - r.doors * r.doorW), openings: r.doors + r.windows};
+}
+function lines(){
+  const out = [];
+  const push = (rm, id, qty) => {
+    const rt = S.rates[id]; if (!rt || !(qty > 0)) return;
+    const mq = qty * (1 + (rt.waste || 0) / 100), mat = mq * rt.mat, lab = qty * rt.lab;
+    out.push({key:(rm ? rm.id : 'proj') + ':' + id, room: rm ? rm.name : 'Project', id, name: rt.name, unit: rt.unit, qty, mq, mat, lab, total: mat + lab});
+  };
+  for (const r of S.rooms){
+    const q = roomQ(r), sw = q.wallNet * M2SF, sg = q.wallGross * M2SF, sf = q.floor * M2SF, lf = q.baseLen * M2FT;
+    if (r.wall !== 'none') push(r, r.wall, sw);
+    if (r.floor !== 'none') push(r, r.floor, sf);
+    if (r.ceil !== 'none') push(r, r.ceil, sf);
+    if (r.underlay) push(r, 'underlay', sf);
+    if (r.level) push(r, 'level', sf);
+    if (r.base) push(r, 'base', lf);
+    if (r.casing) push(r, 'casing', q.openings);
+    if (r.demoFloor !== 'none') push(r, r.demoFloor, sf);
+    if (r.demoWall) push(r, 'demoWall', sg);
+    if (r.demoCeil) push(r, 'demoCeil', sf);
+  }
+  const x = S.extras;
+  push(null, 'bin', x.bins); push(null, 'loadHr', x.loadHrs);
+  if (x.protect) push(null, 'protect', 1);
+  if (x.clean) push(null, 'clean', 1);
+  if (x.other > 0) out.push({key:'proj:other', room:'Project', name: x.otherLabel || 'Other', unit:'flat', qty:1, mq:1, mat:x.other, lab:0, total:x.other});
+  return out;
+}
+function totals(L){
+  const x = S.extras, sub = L.reduce((a, l) => a + l.total, 0);
+  const cont = sub * x.cont / 100, op = (sub + cont) * x.markup / 100, pre = sub + cont + op, tax = x.hst ? pre * 0.13 : 0;
+  return {sub, cont, op, pre, tax, tot: pre + tax};
+}
+function qtyStr(l){
+  return l.unit === 'sf' ? fmtArea(l.qty / M2SF) : l.unit === 'lf' ? fmtLen(l.qty / M2FT)
+    : l.unit === 'ea' ? l.qty + ' ea' : l.unit === 'hr' ? l.qty + ' hr' : 'lump sum';
+}
+function orderNote(l){
+  if (l.id === 'drywall' || l.id === 'drywallMR' || l.id === 'drywallceil') return '≈' + Math.ceil(l.mq / 32) + ' sheets 4x8';
+  if (PAINT_COATS[l.id]) return '≈' + (Math.ceil(l.qty * PAINT_COATS[l.id] / 350 * 4) / 4) + ' gal';
+  const rt = S.rates[l.id];
+  if (rt && rt.waste > 0 && rt.mat > 0) return 'order ' + (l.unit === 'lf' ? fmtLen(l.mq / M2FT) : fmtArea(l.mq / M2SF)) + ' incl. ' + rt.waste + '% waste';
+  return '';
+}
+
+// ---------- rendering ----------
+let arOK = false;
+function lenIn(r, f, v, w){
+  return `<input data-r="${r.id}" ${w != null ? `data-w="${w}"` : ''} data-f="${f}" data-k="len" value="${esc(v == null ? '' : fmtLen(v))}" inputmode="${metric() ? 'decimal' : 'text'}">`;
+}
+function opt(cat, sel){
+  return '<option value="none">None</option>' + Object.entries(S.rates).filter(([, v]) => v.cat === cat)
+    .map(([k, v]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(v.name)}</option>`).join('');
+}
+function roomHTML(r){
+  const chk = (f, label) => `<label><input type="checkbox" data-r="${r.id}" data-f="${f}" ${r[f] ? 'checked' : ''}> ${label}</label>`;
+  const num = (f, label) => `<label>${label}<input type="number" min="0" data-r="${r.id}" data-f="${f}" data-k="num" value="${r[f]}"></label>`;
+  const walls = r.walls.map((w, i) => `<tr><td>${i + 1}</td><td>${fmtLen(w.len)}${w.src === 'manual' ? ' <span class="small">typed</span>' : ''}</td>
+    <td>${lenIn(r, 'tape', w.tape > 0 ? w.tape : null, i)}</td><td id="d-${r.id}-${i}" class="small"></td>
+    <td><button class="x" data-act="delWall" data-r="${r.id}" data-w="${i}">✕</button></td></tr>`).join('');
+  return `<div class="card">
+  <div class="row"><input class="name" data-r="${r.id}" data-f="name" value="${esc(r.name)}"><button class="pri" data-act="ar" data-r="${r.id}" ${arOK ? '' : 'disabled'}>📷 Measure</button></div>
+  <div id="sum-${r.id}" class="sum"></div>
+  <table class="walls"><thead><tr><th>#</th><th>Length</th><th>Tape check</th><th>Diff</th><th></th></tr></thead>
+  <tbody>${walls || '<tr><td colspan="5" class="small">No walls yet. Measure in AR or type a length below.</td></tr>'}</tbody></table>
+  <div class="row"><input id="nw-${r.id}" placeholder="${metric() ? 'Wall length in m' : 'Wall length, e.g. 12&#39; 6&quot;'}" inputmode="${metric() ? 'decimal' : 'text'}"><button data-act="addWall" data-r="${r.id}">+ Wall</button></div>
+  <div class="grid">
+    <label>Wall height${lenIn(r, 'heightM', r.heightM)}</label>
+    <label>Floor area (blank = AR)<input data-r="${r.id}" data-f="floorManual" data-k="area" inputmode="decimal" value="${areaVal(r.floorManual)}" placeholder="${r.floorAR != null ? 'AR ' + fmtArea(r.floorAR) : (metric() ? 'm²' : 'sf')}"></label>
+    ${num('doors', 'Doors')}${num('windows', 'Windows')}
+  </div>
+  <details><summary class="small">Opening sizes</summary><div class="grid">
+    <label>Door width${lenIn(r, 'doorW', r.doorW)}</label><label>Door height${lenIn(r, 'doorH', r.doorH)}</label>
+    <label>Window width${lenIn(r, 'winW', r.winW)}</label><label>Window height${lenIn(r, 'winH', r.winH)}</label>
+  </div></details>
+  <div class="grid">
+    <label>Walls<select data-r="${r.id}" data-f="wall">${opt('wall', r.wall)}</select></label>
+    <label>Floor<select data-r="${r.id}" data-f="floor">${opt('floor', r.floor)}</select></label>
+    <label>Ceiling<select data-r="${r.id}" data-f="ceil">${opt('ceil', r.ceil)}</select></label>
+    <label>Demo floor<select data-r="${r.id}" data-f="demoFloor">${opt('demoF', r.demoFloor)}</select></label>
+  </div>
+  <div class="checks">${chk('underlay', 'Underlay')}${chk('level', 'Floor prep')}${chk('base', 'Baseboard')}${chk('casing', 'Casing')}${chk('demoWall', 'Demo walls')}${chk('demoCeil', 'Demo ceiling')}</div>
+  <div class="row"><button data-act="clearWalls" data-r="${r.id}">Clear walls</button><button class="danger" data-act="delRoom" data-r="${r.id}">Delete room</button></div>
+</div>`;
+}
+function renderRooms(){
+  $('#rooms').innerHTML = S.rooms.length ? S.rooms.map(roomHTML).join('') : '<p class="small">No rooms yet. Tap + Room.</p>';
+}
+function renderExtras(){
+  const x = S.extras;
+  const n = (k, label, step = 1) => `<label>${label}<input type="number" min="0" step="${step}" data-x="${k}" value="${x[k]}"></label>`;
+  const c = (k, label) => `<label><input type="checkbox" data-x="${k}" ${x[k] ? 'checked' : ''}> ${label}</label>`;
+  $('#extras').innerHTML = `<div class="grid">${n('bins', 'Disposal bins / loads')}${n('loadHrs', 'Load-out labour (hrs)', 0.5)}
+    <label>Other item<input data-x="otherLabel" data-t="s" value="${esc(x.otherLabel)}"></label>${n('other', 'Other cost ($)')}
+    ${n('cont', 'Contingency %')}${n('markup', 'Overhead &amp; profit %')}</div>
+    <div class="checks">${c('protect', 'Floor protection')}${c('clean', 'Final clean')}${c('hst', 'HST 13%')}</div>`;
+}
+function renderRates(){
+  let h = '';
+  for (const [cat, label] of Object.entries(CATS)){
+    const rows = Object.entries(S.rates).filter(([, v]) => v.cat === cat);
+    if (!rows.length) continue;
+    h += `<h3>${label}</h3><table class="rates"><tr><th>Item</th><th>Material</th><th>Labour</th><th>Waste %</th></tr>` + rows.map(([k, v]) => {
+      const f = rateFactor(v.unit);
+      return `<tr><td>${esc(v.name)} <span class="small">${rateLabel(v.unit)}</span></td>
+        <td><input type="number" step="0.01" data-rate="${k}" data-f="mat" value="${+(v.mat * f).toFixed(2)}"></td>
+        <td><input type="number" step="0.01" data-rate="${k}" data-f="lab" value="${+(v.lab * f).toFixed(2)}"></td>
+        <td><input type="number" step="1" data-rate="${k}" data-f="waste" value="${v.waste}"></td></tr>`;
+    }).join('') + '</table>';
+  }
+  $('#rates').innerHTML = h;
+}
+function renderDerived(){
+  for (const r of S.rooms){
+    const q = roomQ(r), el = $('#sum-' + r.id);
+    if (el) el.innerHTML = `Perimeter <b>${fmtLen(q.per)}</b>${r.closed ? ' (closed)' : ''} · Height <b>${fmtLen(q.h)}</b><br>
+      Walls <b>${fmtArea(q.wallNet)}</b> net (${fmtArea(q.wallGross)} gross) · Floor <b>${fmtArea(q.floor)}</b>${r.floorManual != null ? ' (typed)' : r.floorAR != null ? ' (AR)' : ''}`;
+    r.walls.forEach((w, i) => { const d = $(`#d-${r.id}-${i}`); if (d) d.textContent = w.tape > 0 ? diffStr(w.len, w.tape) : ''; });
+  }
+  renderAcc(); renderEst();
+}
+function accStats(){
+  const ws = S.rooms.flatMap(r => r.walls).filter(w => w.tape > 0 && w.src !== 'manual');
+  if (!ws.length) return null;
+  const abs = ws.map(w => Math.abs(w.len - w.tape)), pct = ws.map(w => Math.abs(w.len - w.tape) / w.tape * 100);
+  return {n: ws.length, mean: abs.reduce((a, b) => a + b, 0) / ws.length, meanPct: pct.reduce((a, b) => a + b, 0) / ws.length, worst: Math.max(...abs)};
+}
+function accText(){
+  const a = accStats();
+  return a ? `${a.n} AR wall(s) checked against tape: average error ${fmtLen(a.mean)} (${a.meanPct.toFixed(1)}%), worst ${fmtLen(a.worst)}`
+           : 'Enter tape-measured lengths beside AR walls to see how accurate the AR is.';
+}
+function renderAcc(){ $('#acc').textContent = accText(); }
+function renderEst(){
+  const L = lines(), T = totals(L);
+  if (!L.length){ $('#est').innerHTML = '<p class="small">Pick finishes on a room to see an estimate.</p>'; return; }
+  let h = '<table class="est"><tr><th>Item</th><th class="num">Estimate</th><th class="num">Actual $</th></tr>';
+  for (const l of L){
+    const det = [qtyStr(l), l.mat ? 'mat ' + money(l.mat) : '', l.lab ? 'lab ' + money(l.lab) : '', orderNote(l)].filter(Boolean).join(' · ');
+    h += `<tr><td><b>${esc(l.room)}</b> — ${esc(l.name)}<div class="small">${esc(det)}</div></td><td class="num">${money(l.total)}</td>
+      <td class="num"><input class="act" type="number" inputmode="decimal" data-key="${l.key}" value="${S.actual[l.key] ?? ''}"></td></tr>`;
+  }
+  const x = S.extras;
+  h += `</table><table class="tot">
+    <tr><td>Subtotal (cost)</td><td class="num">${money(T.sub)}</td></tr>
+    <tr><td>Contingency ${x.cont}%</td><td class="num">${money(T.cont)}</td></tr>
+    <tr><td>Overhead &amp; profit ${x.markup}%</td><td class="num">${money(T.op)}</td></tr>
+    <tr><td>Before tax</td><td class="num">${money(T.pre)}</td></tr>
+    ${x.hst ? `<tr><td>HST 13%</td><td class="num">${money(T.tax)}</td></tr>` : ''}
+    <tr class="big"><td>Total</td><td class="num">${money(T.tot)}</td></tr></table><div id="cmp" class="cmp"></div>`;
+  $('#est').innerHTML = h; renderCmp(L);
+}
+function cmpText(L){
+  const w = L.filter(l => S.actual[l.key] != null);
+  if (!w.length) return 'Enter actual costs per line to compare estimate vs actual.';
+  const e = w.reduce((a, l) => a + l.total, 0), act = w.reduce((a, l) => a + S.actual[l.key], 0);
+  const d = act - e;
+  return `${w.length} line(s) with actuals: estimated ${money(e)} vs actual ${money(act)} → ${d >= 0 ? 'over' : 'under'} by ${money(Math.abs(d))}${e ? ` (${(d / e * 100).toFixed(1)}%)` : ''}`;
+}
+function renderCmp(L){ const el = $('#cmp'); if (el) el.textContent = cmpText(L); }
+function renderAll(){
+  document.querySelectorAll('#units button').forEach(b => b.classList.toggle('on', b.dataset.u === S.units));
+  $('#useTape').checked = S.useTape;
+  renderRooms(); renderExtras(); renderRates(); renderDerived();
+}
+
+// ---------- events ----------
+function armed(b){
+  if (b.dataset.armed === '1') return true;
+  const t = b.textContent; b.dataset.armed = '1'; b.textContent = 'Tap again to confirm';
+  setTimeout(() => { b.dataset.armed = ''; b.textContent = t; }, 3000);
+  return false;
+}
+document.addEventListener('change', e => {
+  const t = e.target, d = t.dataset;
+  if (t.id === 'useTape'){ S.useTape = t.checked; }
+  else if (d.key){
+    const v = parseFloat(t.value);
+    if (t.value.trim() === '' || isNaN(v)) delete S.actual[d.key]; else S.actual[d.key] = v;
+    save(); renderCmp(lines()); return;
+  }
+  else if (d.rate){
+    const rt = S.rates[d.rate], v = parseFloat(t.value) || 0;
+    rt[d.f] = d.f === 'waste' ? v : v / rateFactor(rt.unit);
+  }
+  else if (d.x){ S.extras[d.x] = t.type === 'checkbox' ? t.checked : d.t === 's' ? t.value : (parseFloat(t.value) || 0); }
+  else if (d.r){
+    const r = room(d.r); if (!r) return;
+    let v;
+    if (t.type === 'checkbox') v = t.checked;
+    else if (d.k === 'len'){ v = parseLen(t.value); if (v != null && v <= 0) v = null; }
+    else if (d.k === 'area') v = t.value.trim() === '' ? null : parseArea(t.value);
+    else if (d.k === 'num') v = Math.max(0, parseFloat(t.value) || 0);
+    else v = t.value;
+    if (d.w != null) r.walls[+d.w][d.f] = v;
+    else if (d.k === 'len' && v == null && d.f !== 'tape'){ t.value = fmtLen(r[d.f]); return; }
+    else r[d.f] = v;
+    if (d.k === 'len') t.value = v == null ? '' : fmtLen(v);
+    if (d.f === 'name'){ save(); renderEst(); return; }
+  } else return;
+  save(); renderDerived();
+});
+document.addEventListener('click', async e => {
+  const u = e.target.closest('#units button');
+  if (u){ S.units = u.dataset.u; save(); renderAll(); return; }
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const a = b.dataset.act, r = room(b.dataset.r);
+  if (a === 'ar') return startAR(r.id);
+  if (a === 'addWall'){
+    const inp = $('#nw-' + r.id), v = parseLen(inp.value);
+    if (!(v > 0)){ inp.focus(); return; }
+    r.walls.push({len: v, tape: null, src: 'manual'});
+  }
+  if (a === 'delWall') r.walls.splice(+b.dataset.w, 1);
+  if (a === 'clearWalls'){ if (!armed(b)) return; r.walls = []; r.closed = false; r.floorAR = null; }
+  if (a === 'delRoom'){ if (!armed(b)) return; S.rooms = S.rooms.filter(x => x !== r); }
+  save(); renderRooms(); renderDerived();
+});
+$('#addRoom').onclick = () => { S.rooms.push(newRoom(S.rooms.length + 1)); save(); renderRooms(); renderDerived(); };
+$('#resetRates').onclick = e => { if (!armed(e.target)) return; S.rates = clone(DEF); save(); renderAll(); };
+$('#resetAll').onclick = e => { if (!armed(e.target)) return; try { localStorage.removeItem(KEY); } catch(_){} location.reload(); };
+
+function summary(){
+  const L = lines(), T = totals(L);
+  let s = `Site Measure — ${new Date().toLocaleString('en-CA')}\n\n`;
+  for (const r of S.rooms){
+    const q = roomQ(r);
+    s += `${r.name}\n  Perimeter ${fmtLen(q.per)}${r.closed ? ' (closed)' : ''}, height ${fmtLen(q.h)}\n  Walls ${fmtArea(q.wallNet)} net (${fmtArea(q.wallGross)} gross), floor ${fmtArea(q.floor)}\n`;
+    r.walls.forEach((w, i) => { s += `  Wall ${i + 1}: ${fmtLen(w.len)}${w.src === 'manual' ? ' (typed)' : ''}${w.tape > 0 ? ` | tape ${fmtLen(w.tape)} | diff ${diffStr(w.len, w.tape)}` : ''}\n`; });
+    s += '\n';
+  }
+  s += accText() + '\n\nESTIMATE\n';
+  for (const l of L) s += `  ${l.room} — ${l.name}: ${qtyStr(l)} = ${money(l.total)}${S.actual[l.key] != null ? ` (actual ${money(S.actual[l.key])})` : ''}\n`;
+  s += `\n  Subtotal ${money(T.sub)}\n  Contingency ${money(T.cont)}\n  O&P ${money(T.op)}\n  Before tax ${money(T.pre)}\n${S.extras.hst ? `  HST ${money(T.tax)}\n` : ''}  TOTAL ${money(T.tot)}\n\n${cmpText(L)}\n`;
+  return s;
+}
+$('#copy').onclick = async e => {
+  const t = summary();
+  try { await navigator.clipboard.writeText(t); e.target.textContent = 'Copied ✓'; setTimeout(() => e.target.textContent = 'Copy summary', 1500); }
+  catch(_) { const o = $('#out'); o.hidden = false; o.value = t; o.focus(); o.select(); }
+};
+$('#csv').onclick = () => {
+  const L = lines(), T = totals(L), q = v => '"' + String(v).replace(/"/g, '""') + '"';
+  const rows = [['Room', 'Item', 'Qty', 'Material', 'Labour', 'Estimate', 'Actual']];
+  for (const l of L) rows.push([l.room, l.name, qtyStr(l), l.mat.toFixed(2), l.lab.toFixed(2), l.total.toFixed(2), S.actual[l.key] ?? '']);
+  rows.push([], ['', 'Subtotal', '', '', '', T.sub.toFixed(2)], ['', 'Contingency', '', '', '', T.cont.toFixed(2)], ['', 'O&P', '', '', '', T.op.toFixed(2)], ['', 'HST', '', '', '', T.tax.toFixed(2)], ['', 'Total', '', '', '', T.tot.toFixed(2)]);
+  const csv = rows.map(r => r.map(q).join(',')).join('\n');
+  if (window.self !== window.top){ const o = $('#out'); o.hidden = false; o.value = csv; o.focus(); o.select(); return; }
+  try {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv'})); a.download = 'site-measure.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+  } catch(_) { const o = $('#out'); o.hidden = false; o.value = csv; }
+};
+
+// ---------- AR ----------
+let THREE, renderer, scene, camera, reticle, group, rubber, hLine, hitSource = null, session = null;
+let arRoom = null, pts = [], closed = false, mode = 'wall', hPts = [], curHit = null, labels = [];
+
+async function checkAR(){
+  const el = $('#arInfo');
+  try { arOK = !!(navigator.xr && await navigator.xr.isSessionSupported('immersive-ar')); } catch(e){ arOK = false; }
+  if (arOK){ el.className = 'note ok'; el.textContent = 'AR ready. Add a room and tap Measure.'; }
+  else {
+    const framed = window.self !== window.top && location.protocol.startsWith('http');
+    el.innerHTML = 'Camera AR isn’t available in this view. ' + (framed
+      ? `<a href="${esc(location.href)}" target="_blank" rel="noopener"><b>Open this page in its own Chrome tab</b></a> on your Android phone to measure. `
+      : 'It needs Chrome on an ARCore-supported Android phone, over https. ') + 'You can still type measurements and use the estimator.';
+  }
+  renderRooms(); renderDerived();
+}
+
+function seg(color){ return new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 1, 8), new THREE.MeshBasicMaterial({color})); }
+function place(m, a, b){
+  const d = new THREE.Vector3().subVectors(b, a), L = d.length();
+  m.position.copy(a).addScaledVector(d, 0.5);
+  m.scale.set(1, Math.max(L, 1e-4), 1);
+  if (L > 1e-6) m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+}
+function initThree(){
+  renderer = new THREE.WebGLRenderer({antialias: true, alpha: true});
+  renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.xr.enabled = true;
+  renderer.domElement.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none';
+  document.body.appendChild(renderer.domElement);
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.01, 50);
+  reticle = new THREE.Mesh(new THREE.RingGeometry(0.035, 0.045, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: 0xffffff}));
+  reticle.add(new THREE.Mesh(new THREE.CircleGeometry(0.006, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: 0xffffff})));
+  reticle.matrixAutoUpdate = false; reticle.visible = false; scene.add(reticle);
+  group = new THREE.Group(); scene.add(group);
+  rubber = seg(0xffffff); rubber.visible = false; scene.add(rubber);
+  hLine = seg(0xffd400); hLine.visible = false; scene.add(hLine);
+}
+function rebuild(){
+  while (group.children.length){ const c = group.children.pop(); c.geometry.dispose(); c.material.dispose(); }
+  $('#labels').innerHTML = ''; labels = [];
+  const addLabel = (pos, text) => { const el = document.createElement('div'); el.className = 'lbl'; el.textContent = text; $('#labels').appendChild(el); labels.push({el, pos}); };
+  pts.forEach(p => { const s = new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 8), new THREE.MeshBasicMaterial({color: 0x22c55e})); s.position.copy(p); group.add(s); });
+  const n = pts.length, segs = n - 1 + (closed ? 1 : 0);
+  for (let i = 0; i < segs; i++){
+    const a = pts[i], b = pts[(i + 1) % n], m = seg(0x22c55e);
+    place(m, a, b); group.add(m);
+    addLabel(a.clone().add(b).multiplyScalar(0.5), fmtLen(a.distanceTo(b)));
+  }
+  hud();
+}
+function runLen(){ let t = 0; for (let i = 1; i < pts.length; i++) t += pts[i - 1].distanceTo(pts[i]); if (closed && pts.length > 2) t += pts[pts.length - 1].distanceTo(pts[0]); return t; }
+function polyArea(p){ let a = 0; for (let i = 0; i < p.length; i++){ const j = (i + 1) % p.length; a += p[i].x * p[j].z - p[j].x * p[i].z; } return Math.abs(a) / 2; }
+function hud(){
+  $('#arTitle').textContent = (arRoom ? arRoom.name : '') + (mode === 'height' ? ' · HEIGHT MODE' : '');
+  $('#hint').textContent = mode === 'height'
+    ? (hPts.length ? 'Now aim at the top of the wall and tap' : 'Aim at the floor at the base of a wall and tap')
+    : `${pts.length} pts · run ${fmtLen(runLen())}` + (closed ? ` · area ${fmtArea(polyArea(pts))}` : pts.length >= 3 ? ' · tap Close to finish loop' : '');
+  document.querySelector('#bar [data-a=height]').classList.toggle('on', mode === 'height');
+}
+let toastT;
+function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 2200); }
+
+function addPoint(){
+  if (!curHit){ toast('No surface found. Move the phone slowly to scan.'); return; }
+  try { navigator.vibrate && navigator.vibrate(15); } catch(_){}
+  if (mode === 'height'){
+    hPts.push(curHit.clone());
+    if (hPts.length === 2){
+      const h = Math.abs(hPts[1].y - hPts[0].y);
+      arRoom.heightM = h; toast('Wall height set: ' + fmtLen(h));
+      mode = 'wall'; hPts = []; hLine.visible = false;
+    }
+    hud(); return;
+  }
+  if (closed){ toast('Loop is closed. Undo to reopen, or tap Done.'); return; }
+  if (pts.length >= 3 && curHit.distanceTo(pts[0]) < 0.08){ closeLoop(); return; }
+  pts.push(curHit.clone()); rebuild();
+}
+function closeLoop(){
+  if (pts.length < 3){ toast('Need at least 3 points to close'); return; }
+  closed = true; rebuild(); toast('Floor area ' + fmtArea(polyArea(pts)));
+}
+function act(a){
+  if (a === 'add') addPoint();
+  else if (a === 'close') closeLoop();
+  else if (a === 'undo'){
+    if (mode === 'height'){ if (hPts.length) hPts.pop(); else mode = 'wall'; hud(); }
+    else if (closed){ closed = false; rebuild(); }
+    else if (pts.length){ pts.pop(); rebuild(); }
+  }
+  else if (a === 'height'){ mode = mode === 'height' ? 'wall' : 'height'; hPts = []; hLine.visible = false; hud(); if (mode === 'height') toast('Tap the floor at the wall base, then the top'); }
+  else if (a === 'done' && session) session.end();
+}
+document.querySelectorAll('#bar button').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); act(b.dataset.a); }));
+['#bar', '#top'].forEach(s => $(s).addEventListener('beforexrselect', e => e.preventDefault()));
+
+function onFrame(t, frame){
+  if (frame && hitSource){
+    const ref = renderer.xr.getReferenceSpace(), hits = frame.getHitTestResults(hitSource);
+    const pose = hits.length ? hits[0].getPose(ref) : null;
+    if (pose){ reticle.visible = true; reticle.matrix.fromArray(pose.transform.matrix); curHit = new THREE.Vector3().setFromMatrixPosition(reticle.matrix); }
+    else { reticle.visible = false; curHit = null; }
+  }
+  const live = $('#live');
+  if (mode === 'height'){
+    rubber.visible = false;
+    if (hPts.length && curHit){ place(hLine, hPts[0], curHit); hLine.visible = true; live.textContent = '↕ ' + fmtLen(Math.abs(curHit.y - hPts[0].y)); }
+    else { hLine.visible = false; live.textContent = curHit ? 'Height' : 'Scanning…'; }
+  } else {
+    const last = !closed && pts.length ? pts[pts.length - 1] : null;
+    if (last && curHit){ place(rubber, last, curHit); rubber.visible = true; live.textContent = fmtLen(last.distanceTo(curHit)); }
+    else { rubber.visible = false; live.textContent = !curHit ? 'Scanning…' : closed ? fmtArea(polyArea(pts)) : 'Tap to place first point'; }
+  }
+  $('#xhair').style.display = curHit ? 'none' : 'block';
+  renderer.render(scene, camera);
+  // position distance labels
+  const xr = renderer.xr.getCamera(), cam = xr.cameras && xr.cameras.length ? xr.cameras[0] : xr;
+  cam.updateMatrixWorld(true); cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+  const W = window.innerWidth, H = window.innerHeight;
+  for (const l of labels){
+    const v = l.pos.clone().project(cam);
+    if (v.z > 1 || v.z < -1 || Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2){ l.el.style.display = 'none'; continue; }
+    l.el.style.display = 'block'; l.el.style.left = ((v.x + 1) / 2 * W) + 'px'; l.el.style.top = ((1 - v.y) / 2 * H) + 'px';
+  }
+}
+
+async function startAR(roomId){
+  const info = $('#arInfo');
+  try {
+    if (!THREE){ info.textContent = 'Loading 3D engine…'; THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js'); }
+    if (!renderer) initThree();
+  } catch(e){ info.className = 'note'; info.textContent = 'Couldn’t load the 3D engine (check your connection): ' + e.message; return; }
+  arRoom = room(roomId); pts = []; closed = false; mode = 'wall'; hPts = []; curHit = null;
+  const ov = $('#overlay'); ov.hidden = false;
+  try {
+    session = await navigator.xr.requestSession('immersive-ar', {requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay'], domOverlay: {root: ov}});
+  } catch(e){ ov.hidden = true; info.className = 'note'; info.textContent = 'Couldn’t start AR: ' + e.message; return; }
+  info.className = 'note ok'; info.textContent = 'AR ready. Add a room and tap Measure.';
+  renderer.xr.setReferenceSpaceType('local');
+  await renderer.xr.setSession(session);
+  const viewer = await session.requestReferenceSpace('viewer');
+  hitSource = await session.requestHitTestSource({space: viewer});
+  session.addEventListener('select', () => addPoint());
+  session.addEventListener('end', onEnd);
+  rebuild();
+  renderer.setAnimationLoop(onFrame);
+}
+function onEnd(){
+  renderer.setAnimationLoop(null);
+  if (hitSource){ try { hitSource.cancel(); } catch(_){} }
+  hitSource = null; session = null;
+  $('#overlay').hidden = true;
+  if (arRoom && pts.length >= 2){
+    const n = pts.length;
+    for (let i = 0; i < n - 1; i++) arRoom.walls.push({len: pts[i].distanceTo(pts[i + 1]), tape: null, src: 'ar'});
+    if (closed){ arRoom.walls.push({len: pts[n - 1].distanceTo(pts[0]), tape: null, src: 'ar'}); arRoom.closed = true; arRoom.floorAR = polyArea(pts); }
+  }
+  pts = []; closed = false; mode = 'wall'; rubber.visible = false; hLine.visible = false; reticle.visible = false;
+  rebuild();
+  save(); renderRooms(); renderDerived();
+}
+
+if (!S.rooms.length) S.rooms.push(newRoom(1));
+renderAll();
+checkAR();
+</script>
+</body>
+</html>
